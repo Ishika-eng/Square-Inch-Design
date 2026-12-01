@@ -16,19 +16,6 @@ const ENDPOINT = (ENV.VITE_ENQUIRY_ENDPOINT || "").trim();
 
 export const STAGES = ["Not yet built", "Under construction", "Ready / possession taken", "Renovation", "Not sure"];
 
-// Floor plan / layout upload — image or PDF, kept modest since it may need
-// to travel as base64 or multipart depending on the channel below.
-export const FLOOR_PLAN_MAX_BYTES = 15 * 1024 * 1024; // 15MB
-export const FLOOR_PLAN_ACCEPT = "image/*,.pdf,application/pdf";
-
-export function validateFloorPlan(file) {
-  if (!file) return null;
-  const okType = file.type.startsWith("image/") || file.type === "application/pdf";
-  if (!okType) return "Floor plan must be an image or a PDF.";
-  if (file.size > FLOOR_PLAN_MAX_BYTES) return "That file is too large (max 15MB).";
-  return null;
-}
-
 export function validateEnquiry(v) {
   const errors = {};
   if (!v.name || v.name.trim().length < 2) errors.name = "Please tell us your name.";
@@ -66,7 +53,6 @@ export function enquirySummary(v) {
     v.stage ? `Property stage: ${v.stage}` : null,
     v.source ? `Interested in: ${v.source}` : null,
     v.message ? `Requirements: ${v.message}` : null,
-    v.floorPlanName ? `📐 Floor plan: ${v.floorPlanName}` : null,
     v.attachmentCount > 0 ? `📎 ${v.attachmentCount} image(s)/reference(s) to share` : null,
     v.mapLink ? `📍 Map: ${v.mapLink}` : null,
   ]
@@ -75,7 +61,6 @@ export function enquirySummary(v) {
 }
 
 export async function submitEnquiry(values) {
-  const floorPlanFile = values.floorPlanFile || null;
   const payload = {
     name: values.name.trim(),
     phone: values.phone.trim(),
@@ -88,7 +73,6 @@ export async function submitEnquiry(values) {
     message: (values.message || "").trim(),
     source: values.source || "",
     attachmentCount: values.attachmentCount || 0,
-    floorPlanName: floorPlanFile?.name || "",
     mapLink: (values.mapLink || "").trim(),
     page: window.location.href,
   };
@@ -97,25 +81,14 @@ export async function submitEnquiry(values) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
-      let res;
-      if (floorPlanFile) {
-        // multipart so the actual file reaches the endpoint (Formspree/Getform
-        // style services accept file fields this way), not just its name.
-        const form = new FormData();
-        Object.entries(payload).forEach(([k, val]) => form.append(k, val));
-        form.append("floorPlan", floorPlanFile, floorPlanFile.name);
-        res = await fetch(ENDPOINT, { method: "POST", signal: ctrl.signal, headers: { Accept: "application/json" }, body: form });
-      } else {
-        res = await fetch(ENDPOINT, {
-          method: "POST",
-          signal: ctrl.signal,
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify(payload),
-        });
-      }
+      const res = await fetch(ENDPOINT, {
+        method: "POST",
+        signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+      });
       if (!res.ok) throw new Error(`bad status ${res.status}`);
-      // The file travelled with the request — nothing left for the visitor to do.
-      return { channel: "endpoint", payload, floorPlanPending: false };
+      return { channel: "endpoint", payload };
     } catch (err) {
       if (err?.name === "AbortError") throw new Error("The enquiry service took too long. Please try again, or call / email us directly.");
       throw new Error("The enquiry service didn't respond. Please try again, or call / email us directly.");
@@ -125,25 +98,21 @@ export async function submitEnquiry(values) {
   }
 
   // Primary: send enquiry via WhatsApp to the studio number (9921895264).
-  // wa.me links can only pre-fill text — the browser can't attach a local
-  // file for the visitor, so the floor plan is named in the message and the
-  // visitor is asked (floorPlanPending) to attach it in the chat themselves.
   const summary = enquirySummary(payload);
   const waText = `🏠 *New Project Enquiry*\n\n${summary}`;
   const waUrl = whatsappHref(waText);
   if (waUrl) {
     window.open(waUrl, "_blank", "noopener,noreferrer");
-    return { channel: "whatsapp", payload, floorPlanPending: !!floorPlanFile };
+    return { channel: "whatsapp", payload };
   }
 
   // Fallback: hand the composed enquiry to the studio's inbox via the
   // visitor's own email app. Caller must show the HANDOFF state, not success.
-  // mailto: can't attach files either, so the same reminder applies.
   window.location.href = mailHref(
     `Project enquiry — ${payload.name} (${payload.type}, ${payload.location})`,
     enquirySummary(payload)
   );
-  return { channel: "email", payload, floorPlanPending: !!floorPlanFile };
+  return { channel: "email", payload };
 }
 
 export function hasEndpoint() {
