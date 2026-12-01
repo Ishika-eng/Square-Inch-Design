@@ -10,7 +10,10 @@ export function siteUrl() {
 }
 
 export function metaFor(pathname) {
-  const p = pathname;
+  // Netlify serves prerendered routes from their own folder (e.g. /begin/
+  // -> begin/index.html), so the live pathname can carry a trailing slash
+  // even though every check below is written without one.
+  const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   if (p === "/")
     return {
       title: "Square Inch Design — Interior Designers in Pune & Satara",
