@@ -2,7 +2,9 @@
 
 Image-first exhibition site for the interior design studio (Pune & Satara)...
 
-**Live:** https://square-interior-2.vercel.app/
+**Live:**
+- Netlify: https://square-inch-design.netlify.app/
+- Vercel: https://square-inch-web.vercel.app/
 
 ## Run
 
@@ -17,7 +19,7 @@ Copy `.env.example` to `.env` to configure the enquiry endpoint and site URL.
 
 ## Routes
 
-`/` walkthrough · `/projects` (+`?sector=`) · `/worlds` · `/world/:slug` · `/story/:id` · `/studio` · `/how-we-build` · `/begin` (+`?project=`/`?world=`) · `/contact` and `/enquire` redirect to `/begin`
+`/` walkthrough · `/projects` (+`?sector=`) · `/worlds` · `/world/:slug` · `/story/:id` · `/studio` · `/services` · `/how-we-build` · `/begin` (+`?project=`/`?world=`) · `/contact` and `/enquire` redirect to `/begin`
 
 ## Edit content without code
 
