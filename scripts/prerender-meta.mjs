@@ -19,6 +19,7 @@ const routes = [
   ...WORLDS.map((w) => `/world/${w.slug}`),
   ...STORIES.map((s) => `/story/${s.id}`),
   "/studio",
+  "/services",
   "/how-we-build",
   "/begin",
 ];
