@@ -6,7 +6,7 @@ import Footer from "../components/Footer.jsx";
 import Mark from "../components/Mark.jsx";
 import { RevealMask } from "../components/motion.jsx";
 import { SITE, PROCESS, WORLDS, STORIES, TEAM, VOICES } from "../data/site.js";
-import { submitEnquiry, validateEnquiry, enquirySummary, STAGES } from "../lib/enquiry.js";
+import { submitEnquiry, validateEnquiry, enquirySummary, validateFloorPlan, FLOOR_PLAN_ACCEPT, hasEndpoint, STAGES } from "../lib/enquiry.js";
 import { telHref, mailHref, whatsappHref, mapsHref } from "../lib/contact.js";
 
 export function Studio() {
@@ -193,8 +193,33 @@ function EnquiryForm({ initialMessage = "", source = "" }) {
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState("idle"); // idle | sending | sent | handoff | whatsapp | error
   const [errorMsg, setErrorMsg] = useState("");
+  const [floorPlan, setFloorPlan] = useState(null); // File | null
+  const [floorPlanError, setFloorPlanError] = useState("");
+  const [fileInputKey, setFileInputKey] = useState(0); // bump to clear the <input type="file">
+  const [pendingAttach, setPendingAttach] = useState(false); // channel couldn't carry the file itself
+  const [sentFloorPlanName, setSentFloorPlanName] = useState("");
+  const [handoffChannel, setHandoffChannel] = useState(""); // whatsapp | email — which app the handoff opened
   const sending = useRef(false);
   const resultRef = useRef(null);
+
+  const onFloorPlan = (e) => {
+    const file = e.target.files?.[0] || null;
+    const err = validateFloorPlan(file);
+    if (err) {
+      setFloorPlanError(err);
+      setFloorPlan(null);
+      setFileInputKey((k) => k + 1);
+      return;
+    }
+    setFloorPlanError("");
+    setFloorPlan(file);
+  };
+
+  const removeFloorPlan = () => {
+    setFloorPlan(null);
+    setFloorPlanError("");
+    setFileInputKey((k) => k + 1);
+  };
 
   useEffect(() => {
     if (status === "sent" || status === "handoff") resultRef.current?.focus();
@@ -224,7 +249,10 @@ function EnquiryForm({ initialMessage = "", source = "" }) {
     setStatus("sending");
     setErrorMsg("");
     try {
-      const res = await submitEnquiry({ ...v, source });
+      setSentFloorPlanName(floorPlan?.name || "");
+      const res = await submitEnquiry({ ...v, source, floorPlanFile: floorPlan });
+      setPendingAttach(!!res.floorPlanPending);
+      setHandoffChannel(res.channel);
       setStatus(res.channel === "endpoint" ? "sent" : "handoff");
     } catch (err) {
       setStatus("error");
@@ -247,9 +275,18 @@ function EnquiryForm({ initialMessage = "", source = "" }) {
           </p>
         ) : (
           <div className="text-[#1F2C46]/70 text-sm mt-4 space-y-3">
-            <p>Your email app should have opened with everything pre-filled. Press send to complete your enquiry.</p>
-            <p>No email app? Copy the text and send it any way you like:</p>
-            <CopyEnquiry values={{ ...v, source }} />
+            {handoffChannel === "whatsapp" ? (
+              <p>WhatsApp should have opened in a new tab with everything pre-filled. Press send to complete your enquiry.</p>
+            ) : (
+              <p>Your email app should have opened with everything pre-filled. Press send to complete your enquiry.</p>
+            )}
+            {pendingAttach && sentFloorPlanName && (
+              <p className="border border-[#E76B46]/40 bg-[#E76B46]/10 px-4 py-3 text-[#1F2C46]">
+                📎 Don't forget to attach <strong className="font-semibold">{sentFloorPlanName}</strong> to {handoffChannel === "whatsapp" ? "the WhatsApp chat" : "the email"} that just opened — we named it in the message, but couldn't send the file itself for you.
+              </p>
+            )}
+            <p>No {handoffChannel === "whatsapp" ? "WhatsApp" : "email app"}? Copy the text and send it any way you like:</p>
+            <CopyEnquiry values={{ ...v, source, floorPlanName: sentFloorPlanName }} />
           </div>
         )}
         <p className="text-[#1F2C46]/60 text-sm mt-4">
@@ -260,7 +297,7 @@ function EnquiryForm({ initialMessage = "", source = "" }) {
             <> · <a className="underline underline-offset-4 hover:text-[#E76B46]" href={whatsappHref(SITE.whatsappText)} target="_blank" rel="noreferrer">WhatsApp us</a></>
           )}
         </p>
-        <button onClick={() => { setV({ ...emptyForm, message: initialMessage }); setStatus("idle"); }} className="mt-6 border border-ink/40 px-6 py-2.5 min-h-[48px] text-xs tracking-mega hover:bg-ink hover:text-bone transition-colors">
+        <button onClick={() => { setV({ ...emptyForm, message: initialMessage }); setStatus("idle"); removeFloorPlan(); setPendingAttach(false); setSentFloorPlanName(""); }} className="mt-6 border border-ink/40 px-6 py-2.5 min-h-[48px] text-xs tracking-mega hover:bg-ink hover:text-bone transition-colors">
           SEND ANOTHER ENQUIRY
         </button>
       </div>
@@ -312,6 +349,23 @@ function EnquiryForm({ initialMessage = "", source = "" }) {
         </select>)}
       {field("message", "PROJECT REQUIREMENTS", false, null,
         <textarea name="message" rows={4} value={v.message} onChange={set("message")} placeholder="Rooms, style you like, timeline…" className={`${inputCls()} resize-y`} />)}
+      <div data-error={floorPlanError ? "true" : undefined}>
+        <span className="text-[11px] tracking-mega text-[#1F2C46]/60">FLOOR PLAN / LAYOUT (OPTIONAL)</span>
+        <div className="mt-2 flex items-center gap-4 flex-wrap">
+          <input key={fileInputKey} id="floorPlan" name="floorPlan" type="file" accept={FLOOR_PLAN_ACCEPT} onChange={onFloorPlan} className="sr-only" />
+          <label htmlFor="floorPlan" className="cursor-pointer border border-ink/40 px-5 py-2.5 min-h-[44px] inline-flex items-center text-[11px] tracking-mega hover:border-[#E76B46] hover:text-[#E76B46] transition-colors">
+            {floorPlan ? "CHOOSE A DIFFERENT FILE" : "ATTACH A FILE →"}
+          </label>
+          {floorPlan && (
+            <span className="text-sm text-[#1F2C46]/80 flex items-center gap-2">
+              {floorPlan.name} <span className="text-[#1F2C46]/50">({(floorPlan.size / (1024 * 1024)).toFixed(1)}MB)</span>
+              <button type="button" onClick={removeFloorPlan} aria-label="Remove floor plan" className="text-[#1F2C46]/50 hover:text-[#E76B46]">✕</button>
+            </span>
+          )}
+        </div>
+        <p className="text-[#1F2C46]/50 text-xs mt-2">Image or PDF, up to 15MB. {hasEndpoint() ? "It's uploaded with your enquiry." : "We'll ask you to attach it once WhatsApp or email opens — browsers can't send files on their own."}</p>
+        {floorPlanError && <span className="block text-[#E76B46] text-xs mt-1" role="alert">{floorPlanError}</span>}
+      </div>
       {status === "error" && <p className="text-[#E76B46] text-sm" role="alert">{errorMsg}</p>}
       <div className="pt-2">
         <button type="submit" disabled={status === "sending"} className="bg-[#E76B46] text-bone px-8 py-4 tracking-widest text-sm hover:bg-[#1F2C46] hover:text-[#F4EDDE] transition-colors disabled:opacity-60 disabled:cursor-wait min-h-[48px]">
