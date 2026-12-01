@@ -205,6 +205,16 @@ function EnquiryForm({ initialMessage = "", source = "" }) {
     setErrors((p) => ({ ...p, [k]: undefined }));
   };
 
+  // Caps digits as you type instead of only flagging an overlong number
+  // after the fact: 12 digits covers a bare country code (e.g. 91XXXXXXXXXX),
+  // 15 covers "+" international format.
+  const onPhone = (e) => {
+    const hasPlus = e.target.value.trim().startsWith("+");
+    const digits = e.target.value.replace(/\D/g, "").slice(0, hasPlus ? 15 : 12);
+    setV((p) => ({ ...p, phone: (hasPlus ? "+" : "") + digits }));
+    setErrors((p) => ({ ...p, phone: undefined }));
+  };
+
   const onSubmit = async (e) => {
     e.preventDefault();
     if (sending.current) return; // prevent duplicate submissions
@@ -284,7 +294,7 @@ function EnquiryForm({ initialMessage = "", source = "" }) {
       {field("name", "NAME", true, errors.name,
         <input name="name" type="text" autoComplete="name" value={v.name} onChange={set("name")} placeholder="Your full name" aria-invalid={!!errors.name} aria-describedby={errors.name ? "name-error" : undefined} className={inputCls(errors.name)} />)}
       {field("phone", "PHONE", true, errors.phone,
-        <input name="phone" type="tel" autoComplete="tel" value={v.phone} onChange={set("phone")} placeholder="10-digit mobile number" aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "phone-error" : undefined} className={inputCls(errors.phone)} />)}
+        <input name="phone" type="tel" autoComplete="tel" value={v.phone} onChange={onPhone} maxLength={16} placeholder="10-digit mobile number" aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "phone-error" : undefined} className={inputCls(errors.phone)} />)}
       {field("email", "EMAIL", false, errors.email,
         <input name="email" type="email" autoComplete="email" value={v.email} onChange={set("email")} placeholder="you@mail.com" aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-error" : undefined} className={inputCls(errors.email)} />)}
       <div className="grid sm:grid-cols-2 gap-5">
