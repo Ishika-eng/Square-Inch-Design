@@ -126,7 +126,7 @@ function MenuLink({ item, index, onNavigate }) {
   );
 }
 
-export function MenuOverlay({ open, close, triggerRef }) {
+export function MenuOverlay({ open, close, dismiss, triggerRef }) {
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -203,7 +203,7 @@ export function MenuOverlay({ open, close, triggerRef }) {
             <p className="sm:hidden mt-4 text-xs leading-relaxed text-bone/75">{SITE.pune}<br />{SITE.phones.join(" · ")}</p>
             <nav aria-label="Primary" className="mt-auto pt-14 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 md:gap-4">
               {NAV.map((item, i) => (
-                <MenuLink key={item.to + item.label} item={item} index={i} onNavigate={close} />
+                <MenuLink key={item.to + item.label} item={item} index={i} onNavigate={dismiss} />
               ))}
             </nav>
           </div>

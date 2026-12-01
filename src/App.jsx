@@ -191,8 +191,51 @@ function Shell() {
   const reduce = useReducedMotion();
   const triggerRef = useRef(null);
   const [lenis, setLenis] = useState(null);
-  const openMenu = useCallback(() => setMenu(true), []);
-  const closeMenu = useCallback(() => setMenu(false), []);
+  // Opening the menu pushes a same-URL history entry, so Back from a page
+  // reached through it lands on the menu again instead of a bare page.
+  const pushedMenuRef = useRef(false); // we pushed that entry ourselves
+  const viaBackRef = useRef(false); // we're currently sitting on it via Back/Forward
+
+  const openMenu = useCallback(() => {
+    if (menu) return;
+    window.history.pushState({ menuOpen: true }, "", window.location.href);
+    pushedMenuRef.current = true;
+    viaBackRef.current = false;
+    setMenu(true);
+  }, [menu]);
+
+  // X button / Escape: if we pushed this entry ourselves and haven't since
+  // arrived here via Back, pop it so the history stack stays tidy. If we did
+  // arrive via Back (viaBackRef), we're already sitting on it — just hide it.
+  const closeMenu = useCallback(() => {
+    if (pushedMenuRef.current && !viaBackRef.current) {
+      window.history.back();
+    } else {
+      setMenu(false);
+    }
+    pushedMenuRef.current = false;
+    viaBackRef.current = false;
+  }, []);
+
+  // Clicking a destination inside the menu: just hide the overlay and leave
+  // the synthetic entry under the new page, so Back reopens the menu there.
+  const dismissMenu = useCallback(() => setMenu(false), []);
+
+  useEffect(() => {
+    const onPopState = (e) => {
+      if (e.state && e.state.menuOpen) {
+        pushedMenuRef.current = true;
+        viaBackRef.current = true;
+        setMenu(true);
+      } else {
+        pushedMenuRef.current = false;
+        viaBackRef.current = false;
+        setMenu(false);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -246,7 +289,7 @@ function Shell() {
         Skip to content
       </a>
       <Topbar ref={triggerRef} onMenu={openMenu} menuOpen={menu} />
-      <MenuOverlay open={menu} close={closeMenu} triggerRef={triggerRef} />
+      <MenuOverlay open={menu} close={closeMenu} dismiss={dismissMenu} triggerRef={triggerRef} />
       <ProgressDots />
       <RouteMeta route={route} />
       <ScrollManager route={route} />
