@@ -206,11 +206,11 @@ function EnquiryForm({ initialMessage = "", source = "" }) {
   };
 
   // Caps digits as you type instead of only flagging an overlong number
-  // after the fact: 12 digits covers a bare country code (e.g. 91XXXXXXXXXX),
-  // 15 covers "+" international format.
+  // after the fact: 10 digits for a plain local number, 15 with a leading
+  // "+" for international format.
   const onPhone = (e) => {
     const hasPlus = e.target.value.trim().startsWith("+");
-    const digits = e.target.value.replace(/\D/g, "").slice(0, hasPlus ? 15 : 12);
+    const digits = e.target.value.replace(/\D/g, "").slice(0, hasPlus ? 15 : 10);
     setV((p) => ({ ...p, phone: (hasPlus ? "+" : "") + digits }));
     setErrors((p) => ({ ...p, phone: undefined }));
   };
