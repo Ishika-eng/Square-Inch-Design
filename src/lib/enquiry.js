@@ -16,9 +16,17 @@ const ENDPOINT = (ENV.VITE_ENQUIRY_ENDPOINT || "").trim();
 
 export const STAGES = ["Not yet built", "Under construction", "Ready / possession taken", "Renovation", "Not sure"];
 
+const NAME_RE = /^[A-Za-z][A-Za-z .'-]{1,59}$/;
+const LOCATION_RE = /^[A-Za-z0-9][A-Za-z0-9 ,./'-]{1,79}$/;
+const AREA_RE = /^\d{1,6}(\.\d+)?\s*(sq\s?ft|sqft|sq\.?\s?m|sqm)?$/i;
+const MESSAGE_MAX = 1000;
+
 export function validateEnquiry(v) {
   const errors = {};
-  if (!v.name || v.name.trim().length < 2) errors.name = "Please tell us your name.";
+
+  const name = (v.name || "").trim();
+  if (!name) errors.name = "Please tell us your name.";
+  else if (!NAME_RE.test(name)) errors.name = "Name should be letters only (2–60 characters).";
 
   const raw = (v.phone || "").trim();
   const digits = raw.replace(/\D/g, "");
@@ -32,12 +40,25 @@ export function validateEnquiry(v) {
     if (/^91\d{10}$/.test(d)) d = d.slice(2); // country code without +
     phoneOk = /^\d{10}$/.test(d);
   }
-  if (!phoneOk) errors.phone = "Enter a valid mobile number (10 digits, or +country code).";
+  if (!raw) errors.phone = "Please share a phone number.";
+  else if (!phoneOk) errors.phone = "Enter a valid mobile number (10 digits, or +country code).";
 
-  if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim()))
+  const email = (v.email || "").trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     errors.email = "That email doesn't look right.";
+
   if (!v.type) errors.type = "Choose a project type.";
-  if (!v.location || v.location.trim().length < 2) errors.location = "Where is the project?";
+
+  const location = (v.location || "").trim();
+  if (!location) errors.location = "Where is the project?";
+  else if (!LOCATION_RE.test(location)) errors.location = "Use letters/numbers only (2–80 characters).";
+
+  const area = (v.area || "").trim();
+  if (area && !AREA_RE.test(area)) errors.area = "Enter a number, e.g. 1200 or 1200 sqft.";
+
+  const message = (v.message || "").trim();
+  if (message.length > MESSAGE_MAX) errors.message = `Keep it under ${MESSAGE_MAX} characters (currently ${message.length}).`;
+
   return errors;
 }
 

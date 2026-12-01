@@ -297,8 +297,8 @@ function EnquiryForm({ initialMessage = "", source = "" }) {
           <input name="location" type="text" value={v.location} onChange={set("location")} placeholder="Pune / Satara / …" aria-invalid={!!errors.location} aria-describedby={errors.location ? "location-error" : undefined} className={inputCls(errors.location)} />)}
       </div>
       <div className="grid sm:grid-cols-2 gap-5">
-        {field("area", "APPROXIMATE AREA", false, null,
-          <input name="area" type="text" value={v.area} onChange={set("area")} placeholder="e.g. 1200 sqft" className={inputCls()} />)}
+        {field("area", "APPROXIMATE AREA", false, errors.area,
+          <input name="area" type="text" value={v.area} onChange={set("area")} placeholder="e.g. 1200 sqft" aria-invalid={!!errors.area} aria-describedby={errors.area ? "area-error" : undefined} className={inputCls(errors.area)} />)}
         {field("budget", "BUDGET RANGE", false, null,
           <select name="budget" value={v.budget} onChange={set("budget")} className={inputCls()}>
             <option value="" className="text-[#1F2C46]">Select…</option>
@@ -310,8 +310,8 @@ function EnquiryForm({ initialMessage = "", source = "" }) {
           <option value="" className="text-[#1F2C46]">Select…</option>
           {STAGES.map((s) => <option key={s} value={s} className="text-[#1F2C46]">{s}</option>)}
         </select>)}
-      {field("message", "PROJECT REQUIREMENTS", false, null,
-        <textarea name="message" rows={4} value={v.message} onChange={set("message")} placeholder="Rooms, style you like, timeline…" className={`${inputCls()} resize-y`} />)}
+      {field("message", "PROJECT REQUIREMENTS", false, errors.message,
+        <textarea name="message" rows={4} maxLength={1000} value={v.message} onChange={set("message")} placeholder="Rooms, style you like, timeline…" aria-invalid={!!errors.message} aria-describedby={errors.message ? "message-error" : undefined} className={`${inputCls(errors.message)} resize-y`} />)}
       {status === "error" && <p className="text-[#E76B46] text-sm" role="alert">{errorMsg}</p>}
       <div className="pt-2">
         <button type="submit" disabled={status === "sending"} className="bg-[#E76B46] text-bone px-8 py-4 tracking-widest text-sm hover:bg-[#1F2C46] hover:text-[#F4EDDE] transition-colors disabled:opacity-60 disabled:cursor-wait min-h-[48px]">
